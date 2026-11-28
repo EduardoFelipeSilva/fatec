@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="resources/public/Logo/icone.png" alt="Logo do ZenEstoque" width="96" />
+<img src="./test-main/resources/public/Logo/icone.png" alt="Logo do ZenEstoque" width="96" />
 
 # ZenEstoque · Web
 
@@ -15,13 +15,13 @@ Funciona no navegador do computador, do tablet e do celular, com as mesmas regra
 ![Responsivo](https://img.shields.io/badge/celular%20%7C%20tablet%20%7C%20PC-responsivo-6C3FC5)
 ![Idioma](https://img.shields.io/badge/idioma-PT--BR-009C3B)
 
-<img src="docs/telas/inicio.png" width="49%" alt="Tela Início no computador" />
-<img src="docs/telas/vender.png" width="49%" alt="Caixa no computador" />
+<img src="./test-main/docs/telas/inicio.png" width="49%" alt="Tela Início no computador" />
+<img src="./test-main/docs/telas/vender.png" width="49%" alt="Caixa no computador" />
 
-<img src="docs/telas/cel-inicio.png" width="19%" alt="Início no celular" />
-<img src="docs/telas/cel-carrinho.png" width="19%" alt="Carrinho no celular" />
-<img src="docs/telas/cel-validades.png" width="19%" alt="Validades no celular" />
-<img src="docs/telas/cel-mais.png" width="19%" alt="Cadastros no celular" />
+<img src="./test-main/docs/telas/cel-inicio.png" width="19%" alt="Início no celular" />
+<img src="./test-main/docs/telas/cel-carrinho.png" width="19%" alt="Carrinho no celular" />
+<img src="./test-main/docs/telas/cel-validades.png" width="19%" alt="Validades no celular" />
+<img src="./test-main/docs/telas/cel-mais.png" width="19%" alt="Cadastros no celular" />
 
 </div>
 
@@ -166,14 +166,14 @@ test-main/
 
 | Computador | |
 |---|---|
-| <img src="docs/telas/login.png" alt="Login" /> | <img src="docs/telas/validades.png" alt="Validades" /> |
+| <img src="./test-main/docs/telas/login.png" alt="Login" /> | <img src="./test-main/docs/telas/validades.png" alt="Validades" /> |
 | **Login** | **Validades e promoção** |
-| <img src="docs/telas/estoque.png" alt="Estoque" /> | <img src="docs/telas/relatorios.png" alt="Relatórios" /> |
+| <img src="./test-main/docs/telas/estoque.png" alt="Estoque" /> | <img src="./test-main/docs/telas/relatorios.png" alt="Relatórios" /> |
 | **Estoque por lote** | **Relatórios e exportação** |
-| <img src="docs/telas/produtos.png" alt="Produtos" /> | <img src="docs/telas/cadastros.png" alt="Cadastros" /> |
+| <img src="./test-main/docs/telas/produtos.png" alt="Produtos" /> | <img src="./test-main/docs/telas/cadastros.png" alt="Cadastros" /> |
 | **Produtos** | **Cadastros** |
 
-<p align="center"><img src="docs/telas/tema-escuro.png" width="80%" alt="Tema escuro" /><br><b>Tema escuro</b></p>
+<p align="center"><img src="./test-main/docs/telas/tema-escuro.png" width="80%" alt="Tema escuro" /><br><b>Tema escuro</b></p>
 
 ## 🛠️ Problemas comuns
 
