@@ -1,68 +1,28 @@
 <?php
+// Cadastro, edição e exclusão de produtos.
+require_once '../lib/app.php';
+$usuario = exigirLogin();
+verificarCsrf();
 
-
-require_once '../model/Produto.php';
-require_once '../dao/ProdutoDao.php';
-if ($_POST['acao'] === "Salvar"){
-    $produto = new  Produto(); 
-
-
-    $produto->setNome($_POST['nome']); 
-    $produto->setPreco($_POST['preco']); 
-    $produto->setCusto($_POST['custo']); 
-    $produto->setDescricao($_POST['descricao']); 
-    $produto->setIdCategoria($_POST['idCategoria']); 
-    $produto->setIdTipo($_POST['idTipo']); 
-    $produto->setIdMarca($_POST['idMarca']); 
-    $produto->setIdStatus(1); 
-
-    try {
-        ProdutoDao::insert($produto);
-
-        header("Location: ../views/produtos.php?sucesso=1");
-        exit();
-
-    } catch(Exception $e) {
-
-        header("Location: ../views/cadastroProduto.php?erro=1");
-        exit();
+$acao = $_POST['acao'] ?? '';
+$id = (int) ($_POST['id'] ?? 0);
+try {
+    if ($acao === 'Salvar' || $acao === 'Update') {
+        $novo = ProdutoDao::salvar($_POST, $acao === 'Update' ? $id : null);
+        flash('ok', $acao === 'Update' ? 'Produto atualizado com sucesso!' : 'Produto cadastrado com sucesso!');
+        if ($acao === 'Salvar' && !empty($_POST['depois']) && $_POST['depois'] === 'estoque') {
+            redirecionar('../views/cadastroEstoque.php?produto=' . $novo);
+        }
+        redirecionar('../views/produtos.php');
     }
-}
-
-if ($_POST['acao'] === "Delete"){
-    try {
-        $ProdutoDao = ProdutoDao::delete($_POST['id']);
-        header("Location: ../views/produtos.php?excluido=1");
-        exit();
-    }catch(Exception $e) {
-            echo 'Exceção capturada: ', $e->getMessage(), "\n";
+    if ($acao === 'Delete') {
+        ProdutoDao::excluir($id);
+        flash('ok', 'Produto excluído com sucesso!');
+        redirecionar('../views/produtos.php');
     }
+} catch (Exception $e) {
+    flash('erro', $e->getMessage());
+    $_SESSION['form_produto'] = $_POST;
+    redirecionar($acao === 'Delete' ? '../views/produtos.php' : ($acao === 'Update' ? "../views/editarProduto.php?id=$id" : '../views/cadastroProduto.php'));
 }
-
-
-if ($_POST['acao'] === "Update") {
-
-    $produto = new Produto();
-
-    $produto->setId($_POST['id']);
-    $produto->setNome($_POST['nome']);
-    $produto->setPreco($_POST['preco']);
-    $produto->setCusto($_POST['custo']);
-    $produto->setDescricao($_POST['descricao']);
-    $produto->setIdCategoria($_POST['idCategoria']);
-    $produto->setIdTipo($_POST['idTipo']);
-    $produto->setIdMarca($_POST['idMarca']);
-
-    try {
-
-        ProdutoDao::Update($produto);
-
-        header("Location: ../views/produtos.php?update=1");
-        exit();
-
-    } catch(Exception $e) {
-        echo 'Exceção capturada: ', $e->getMessage();
-    }
-}
-?> 
-
+redirecionar('../views/produtos.php');

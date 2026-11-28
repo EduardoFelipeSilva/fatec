@@ -1,213 +1,48 @@
-<?php include 'sessao.php'; ?>
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Editar</title>
-    <link rel="icon" href="../public/Logo/logo.png" type="image/png">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../css/editar.css">
-    <link rel="stylesheet" href="../css/navbar.css">
-</head>
-<body>
-
-<div class="dashboard-container">
-    <?php include 'navbarLateral.php'; ?>
-
-    <main class="content-area">
-    
-    <div class="help-container">
-        
-
-        <div class="help-card">
-            <a href="produtos.php" style="text-decoration: none; color: inherit;">
-                <div class="help-card">
-
-                    <div class="icon-wrapper">
-                        <div class="icon-placeholder">
-                            <i class="bi bi-box-seam-fill"></i>
-                        </div>
-                    </div>
-
-                    <div class="card-body-content">
-                        <h3>Produtos</h3>
-                        <p>
-                            Clique para acessar o gerenciamento de produtos do sistema.
-                        </p>
-                    </div>
-
-                    <div class="pagination-dots">
-                        <span class="dot active"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-
-                    </div>
-
-                </div>
-            </a>
-        </div>
-        <div class="help-card">
-            <a href="categorias.php" style="text-decoration: none; color: inherit;">
-                <div class="help-card">
-
-                    <div class="icon-wrapper">
-                        <div class="icon-placeholder">
-                            <i class="bi bi-tags-fill"></i>
-                        </div>
-                    </div>
-
-                    <div class="card-body-content">
-                        <h3>Categorias</h3>
-                        <p>
-                            Clique para acessar o gerenciamento de categorias do sistema.
-                        </p>
-                    </div>
-
-                    <div class="pagination-dots">
-                        <span class="dot "></span>
-                        <span class="dot active"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-
-                    </div>
-
-                </div>
-            </a>
-        </div>
-        <div class="help-card">
-            <a href="armazenamentos.php" style="text-decoration: none; color: inherit;">
-                <div class="help-card">
-
-                    <div class="icon-wrapper">
-                        <div class="icon-placeholder">
-                            <i class="bi bi-building-fill"></i>
-                        </div>
-                    </div>
-
-                    <div class="card-body-content">
-                        <h3>Armazenamentos</h3>
-                        <p>
-                            Clique para acessar o gerenciamento de armazenamentos do sistema.
-                        </p>
-                    </div>
-
-                    <div class="pagination-dots">
-                        <span class="dot "></span>
-                        <span class="dot"></span>
-                        <span class="dot active" ></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-
-                    </div>
-
-                </div>
-            </a>
-        </div>
-        <div class="help-card">
-            <a href="marcas.php" style="text-decoration: none; color: inherit;">
-                <div class="help-card">
-
-                    <div class="icon-wrapper">
-                        <div class="icon-placeholder">
-                            <i class="bi bi-bookmark-star-fill"></i>
-                        </div>
-                    </div>
-
-                    <div class="card-body-content">
-                        <h3>Marcas</h3>
-                        <p>
-                            Clique para acessar o gerenciamento de marcas do sistema.
-                        </p>
-                    </div>
-
-                    <div class="pagination-dots">
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot active"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-
-                    </div>
-
-                </div>
-            </a>
-        </div>
-        <div class="help-card">
-            <a href="periodos.php" style="text-decoration: none; color: inherit;">
-                <div class="help-card">
-
-                    <div class="icon-wrapper">
-                        <div class="icon-placeholder">
-                            <i class="bi bi-clock-fill"></i>
-                        </div>
-                    </div>
-
-                    <div class="card-body-content">
-                        <h3>Períodos</h3>
-                        <p>
-                            Clique para acessar o gerenciamento de períodos do sistema.
-                        </p>
-                    </div>
-
-                    <div class="pagination-dots">
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot active"></span>
-                        <span class="dot"></span>
-
-                    </div>
-
-                </div>
-            </a>
-        </div>
-        <div class="help-card">
-            <a href="tipos.php" style="text-decoration: none; color: inherit;">
-                <div class="help-card">
-
-                    <div class="icon-wrapper">
-                        <div class="icon-placeholder">
-                            <i class="bi bi-diagram-3-fill"></i>
-                        </div>
-                    </div>
-
-                    <div class="card-body-content">
-                        <h3>Tipos</h3>
-                        <p>
-                            Clique para acessar o gerenciamento de tipos do sistema.
-                        </p>
-                    </div>
-
-                    <div class="pagination-dots">
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot"></span>
-                        <span class="dot active"></span>
-                    </div>
-
-                </div>
-            </a>
-        </div>
-    
-
-
-    </div>
-</main>
+<?php
+// Cadastros ("Mais"): atalhos para as operações e para cada cadastro auxiliar.
+require_once '../lib/app.php';
+$usuario = exigirLogin();
+$titulo = 'Cadastros';
+$subtitulo = 'Tudo o que o sistema usa, em um só lugar';
+$ativo = 'mais';
+include 'layout/inicio.php';
+$operacoes = [
+    ['produtos.php', 'tags', 'purple', 'Produtos', ProdutoDao::contar() . ' cadastrados'],
+    ['cadastroEstoque.php', 'box-arrow-in-down', 'success', 'Entrada', 'Receber mercadoria'],
+    ['validades.php', 'hourglass-split', 'danger', 'Validades', ValidadeDao::contarAvisos() . ' aviso(s)'],
+    ['reposicao.php', 'cart-plus', 'warning', 'Reposição', 'Lista de compras'],
+    ['movimentacoes.php', 'arrow-left-right', 'info', 'Movimentações', 'Histórico do estoque'],
+    ['relatorios.php', 'bar-chart-line', 'purple', 'Relatórios', 'Vendas e exportação'],
+];
+?>
+<div class="secao"><h2>Operações</h2></div>
+<div class="atalhos mb-2">
+    <?php foreach ($operacoes as [$url, $ic, $tom, $nome, $info]): ?>
+        <a class="atalho" href="<?= $url ?>"><div class="ic tom-<?= $tom ?>"><i class="bi bi-<?= $ic ?>"></i></div><b><?= $nome ?></b><small><?= e($info) ?></small></a>
+    <?php endforeach; ?>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+<div class="secao"><h2>Cadastros auxiliares</h2></div>
+<div class="grade">
+    <?php foreach (ENTIDADES as $chave => $c): $n = CadastroDao::contar($chave); ?>
+        <a class="item text-reset" href="cadastros.php?e=<?= $chave ?>" style="text-decoration:none">
+            <div class="item-topo align-items-center">
+                <div class="item-ic tom-<?= $c['tom'] ?>"><i class="bi bi-<?= $c['icone'] ?>"></i></div>
+                <div class="flex-grow-1 min-w-0"><h3><?= e($c['titulo']) ?></h3><div class="sub"><?= e($c['descricao']) ?></div></div>
+                <span class="pill tom-muted"><?= $n ?></span>
+                <i class="bi bi-chevron-right muted"></i>
+            </div>
+        </a>
+    <?php endforeach; ?>
+</div>
+
+<div class="secao"><h2>Conta</h2></div>
+<div class="grade">
+    <a class="item text-reset" href="perfil.php" style="text-decoration:none"><div class="item-topo align-items-center"><div class="item-ic tom-info"><i class="bi bi-person-circle"></i></div><div class="flex-grow-1"><h3>Meu perfil</h3><div class="sub">Dados, foto e senha</div></div><i class="bi bi-chevron-right muted"></i></div></a>
+    <?php if (ehAdmin($usuario)): ?>
+        <a class="item text-reset" href="usuarios.php" style="text-decoration:none"><div class="item-topo align-items-center"><div class="item-ic tom-purple"><i class="bi bi-people"></i></div><div class="flex-grow-1"><h3>Usuários e acessos</h3><div class="sub">Liberar, bloquear e tornar admin</div></div><i class="bi bi-chevron-right muted"></i></div></a>
+    <?php endif; ?>
+    <a class="item text-reset" href="ajuda.php" style="text-decoration:none"><div class="item-topo align-items-center"><div class="item-ic tom-success"><i class="bi bi-question-circle"></i></div><div class="flex-grow-1"><h3>Central de ajuda</h3><div class="sub">Passo a passo e dúvidas</div></div><i class="bi bi-chevron-right muted"></i></div></a>
+    <a class="item text-reset" href="../controller/logout.php" style="text-decoration:none"><div class="item-topo align-items-center"><div class="item-ic tom-danger"><i class="bi bi-box-arrow-right"></i></div><div class="flex-grow-1"><h3>Sair da conta</h3><div class="sub"><?= e($usuario['email']) ?></div></div><i class="bi bi-chevron-right muted"></i></div></a>
+</div>
+<?php include 'layout/fim.php'; ?>

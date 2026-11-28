@@ -1,331 +1,75 @@
 <?php
-
-include 'sessao.php';
-require_once '../dao/VendaDao.php';
-
-$limite = 10;
-
-$pagina = isset($_GET['pagina']) ? (int) $_GET['pagina'] : 1;
-$inicio = ($pagina - 1) * $limite;
-
-$buscaVenda = $_GET['buscaVenda'] ?? '';
-$ordenarPor = $_GET['ordenarPor'] ?? 'id_venda';
-$ordem = $_GET['ordem'] ?? 'DESC';
-
-$vendas = VendaDao::selectDashboard(
-    $inicio,
-    $limite,
-    $buscaVenda,
-    $ordenarPor,
-    $ordem
-);
-
-$totalVendasFiltro = VendaDao::totalDashboard($buscaVenda);
-$totalPaginas = max(1, ceil($totalVendasFiltro / $limite));
-
-$totalVendas = VendaDao::totalVendas();
-$totalVendidoHoje = VendaDao::totalVendidoHoje();
-$totalQuantidadeVendida = VendaDao::totalQuantidadeVendida();
-
+// Vendas: cada pedido do caixa em um cartão, com resumo financeiro, filtros,
+// recibo e cancelamento (administrador).
+require_once '../lib/app.php';
+$usuario = exigirLogin();
+$f = [
+    'busca' => trim($_GET['busca'] ?? ''),
+    'status' => opcao('status', ['', 'concluido', 'cancelado'], ''),
+    'ordem' => opcao('ordem', ['recentes', 'valor', 'itens'], 'recentes'),
+    'dias' => (int) opcao('dias', ['', '1', '7', '30'], ''),
+];
+$pedidos = PedidoDao::listar($f);
+$r = PedidoDao::resumo();
+$titulo = 'Vendas';
+$subtitulo = (int) $r['vendas'] . ' venda(s) · ticket médio ' . dinheiro($r['vendas'] ? $r['faturamento'] / $r['vendas'] : 0);
+$ativo = 'vendas';
+$url = fn($m) => 'vendas.php?' . http_build_query(array_filter(array_merge($f, $m)));
+include 'layout/inicio.php';
 ?>
-
-<!DOCTYPE html>
-<html lang="pt-BR">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vendas</title>
-    <link rel="icon" href="../public/Logo/logo.png" type="image/png">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../css/venda.css">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <link rel="stylesheet" href="../css/navbar.css">
-</head>
-
-<body>
-
-<div class="dashboard-container">
-
-    <?php include "navbarLateral.php"; ?>
-
-    <main class="content">
-
-        <header class="main-header">
-
-            <div class="header-left">
-                <div class="d-flex align-items-center gap-3 mb-2">
-                    <a href="javascript:history.back()" 
-                       class="btn text-white d-inline-flex align-items-center justify-content-center cursor-pointer" 
-                       style="width: 40px; height: 40px; border-radius: 50%; background-color: #6f42c1; border: none; transition: background-color 0.2s;"
-                       onmouseover="this.style.backgroundColor='#5a32a3'"
-                       onmouseout="this.style.backgroundColor='#6f42c1'">
-
-                        <i class="bi bi-arrow-left" style="font-size: 1.25rem; line-height: 1;"></i>
-
-                    </a>
-
-                    <h1 class="m-0">Vendas</h1>
-                </div>
-
-                <p class="text-muted m-0" style="padding-left: 52px;">
-                    Abaixo estão as vendas registradas no sistema.
-                </p>
-            </div>
-
-        </header>
-
-        <section class="summary-cards">
-
-            <div class="card">
-                <div class="card-icon">
-                    <span class="material-icons">shopping_cart</span>
-                </div>
-
-                <div class="card-info">
-                    <div class="card-title">Total de Vendas</div>
-                    <div class="card-value"><?= $totalVendas ?></div>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-icon">
-                    <span class="material-icons">inventory_2</span>
-                </div>
-
-                <div class="card-info">
-                    <div class="card-title">Itens Vendidos</div>
-                    <div class="card-value"><?= $totalQuantidadeVendida ?></div>
-                </div>
-            </div>
-
-            <div class="card">
-                <div class="card-icon">
-                    <span class="material-icons">today</span>
-                </div>
-
-                <div class="card-info">
-                    <div class="card-title">Vendido Hoje</div>
-                    <div class="card-value"><?= $totalVendidoHoje ?></div>
-                </div>
-            </div>
-
-        </section>
-
-        <section class="sales-table-container">
-
-            <div class="table-header">
-
-                <h2>Vendas no Sistema</h2>
-
-                <form method="GET" class="table-controls">
-
-                    <div class="search-box small">
-                        <span class="material-icons">search</span>
-
-                        <input
-                            type="text"
-                            name="buscaVenda"
-                            placeholder="Buscar venda..."
-                            value="<?= htmlspecialchars($buscaVenda) ?>"
-                        >
-                    </div>
-
-                    <select name="ordenarPor" class="form-select">
-                        <option value="id_venda" <?= ($ordenarPor == 'id_venda') ? 'selected' : '' ?>>
-                            ID
-                        </option>
-
-                        <option value="produto" <?= ($ordenarPor == 'produto') ? 'selected' : '' ?>>
-                            Produto
-                        </option>
-
-                        <option value="armazenamento" <?= ($ordenarPor == 'armazenamento') ? 'selected' : '' ?>>
-                            Armazenamento
-                        </option>
-
-                        <option value="periodo" <?= ($ordenarPor == 'periodo') ? 'selected' : '' ?>>
-                            Período
-                        </option>
-
-                        <option value="quantidade" <?= ($ordenarPor == 'quantidade') ? 'selected' : '' ?>>
-                            Quantidade
-                        </option>
-
-                        <option value="data_venda" <?= ($ordenarPor == 'data_venda') ? 'selected' : '' ?>>
-                            Data
-                        </option>
-                    </select>
-
-                    <select name="ordem" class="form-select">
-                        <option value="DESC" <?= ($ordem == 'DESC') ? 'selected' : '' ?>>
-                            Desc
-                        </option>
-
-                        <option value="ASC" <?= ($ordem == 'ASC') ? 'selected' : '' ?>>
-                            Asc
-                        </option>
-                    </select>
-
-                    <button type="submit" class="btn btn-purple">
-                        Filtrar
-                    </button>
-
-                </form>
-
-            </div>
-
-            <?php if(isset($_GET['saida'])) { ?>
-                <div class="alert alert-success">
-                    Venda registrada com sucesso!
-                </div>
-            <?php } ?>
-
-            <?php if(isset($_GET['erro'])) { ?>
-                <div class="alert alert-danger">
-                    Ocorreu um erro na operação.
-                </div>
-            <?php } ?>
-
-            <div class="table-responsive">
-
-                <table class="table align-middle">
-
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Produto</th>
-                            <th>Armazenamento</th>
-                            <th>Período</th>
-                            <th>Quantidade</th>
-                            <th>Data da Venda</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                    <?php if(count($vendas) > 0): ?>
-
-                        <?php foreach($vendas as $venda): ?>
-
-                            <tr>
-                                <td><?= $venda['id_venda'] ?></td>
-
-                                <td>
-                                    <?= htmlspecialchars($venda['produto'] ?? 'Não informado') ?>
-                                </td>
-
-                                <td>
-                                    <?= htmlspecialchars($venda['armazenamento'] ?? 'Não informado') ?>
-                                </td>
-
-                                <td>
-                                    <?= htmlspecialchars($venda['periodo'] ?? 'Não informado') ?>
-                                </td>
-
-                                <td>
-                                    <?= $venda['quantidade'] ?>
-                                </td>
-
-                                <td>
-                                    <?= date('d/m/Y', strtotime($venda['data_venda'])) ?>
-                                </td>
-                            </tr>
-
-                        <?php endforeach; ?>
-
-                    <?php else: ?>
-
-                        <tr>
-                            <td colspan="6" class="text-center py-5">
-
-                                <div class="d-flex flex-column align-items-center">
-
-                                    <i class="bi bi-search" style="font-size: 50px; color: #999;"></i>
-
-                                    <h5 class="mt-3 mb-1">
-                                        Nenhuma venda encontrada
-                                    </h5>
-
-                                    <p class="text-muted mb-0">
-                                        Tente pesquisar outro produto, período ou limpar os filtros.
-                                    </p>
-
-                                </div>
-
-                            </td>
-                        </tr>
-
-                    <?php endif; ?>
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-            <?php if(count($vendas) > 0 && $totalPaginas > 1): ?>
-
-                <div class="pagination-container">
-
-                    <div class="pagination-info">
-                        Página <?= $pagina ?> de <?= $totalPaginas ?>
-                    </div>
-
-                    <div class="pagination-links">
-
-                        <?php if($pagina > 1): ?>
-
-                            <a href="?pagina=<?= $pagina - 1 ?>&buscaVenda=<?= urlencode($buscaVenda) ?>&ordenarPor=<?= $ordenarPor ?>&ordem=<?= $ordem ?>" class="page-link">
-                                <span class="material-icons">chevron_left</span>
-                            </a>
-
-                        <?php endif; ?>
-
-                        <?php for($i = 1; $i <= $totalPaginas; $i++): ?>
-
-                            <a
-                                href="?pagina=<?= $i ?>&buscaVenda=<?= urlencode($buscaVenda) ?>&ordenarPor=<?= $ordenarPor ?>&ordem=<?= $ordem ?>"
-                                class="page-link <?= ($i == $pagina) ? 'active' : '' ?>">
-
-                                <?= $i ?>
-
-                            </a>
-
-                        <?php endfor; ?>
-
-                        <?php if($pagina < $totalPaginas): ?>
-
-                            <a href="?pagina=<?= $pagina + 1 ?>&buscaVenda=<?= urlencode($buscaVenda) ?>&ordenarPor=<?= $ordenarPor ?>&ordem=<?= $ordem ?>" class="page-link">
-                                <span class="material-icons">chevron_right</span>
-                            </a>
-
-                        <?php endif; ?>
-
-                    </div>
-
-                </div>
-
-            <?php endif; ?>
-
-        </section>
-
-    </main>
-
+<div class="row g-3 mb-3">
+    <div class="col-lg-5"><div class="destaque h-100">
+        <div class="row">
+            <div class="col-6"><small>Faturamento total</small><div class="valor" style="font-size:1.6rem"><?= dinheiro($r['faturamento']) ?></div><small>Hoje: <?= dinheiro($r['hoje']) ?></small></div>
+            <div class="col-6"><small>Lucro total</small><div class="valor" style="font-size:1.6rem"><?= dinheiro($r['lucro']) ?></div><small><?= (int) $r['cancelados'] ?> cancelada(s)</small></div>
+        </div>
+    </div></div>
+    <div class="col-lg-7"><div class="grade-4" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="stat"><div class="ic tom-purple"><i class="bi bi-receipt"></i></div><div class="num"><?= (int) $r['vendas'] ?></div><div class="rot">Vendas</div></div>
+        <div class="stat"><div class="ic tom-info"><i class="bi bi-box"></i></div><div class="num"><?= (int) $r['itens'] ?></div><div class="rot">Itens vendidos</div></div>
+        <div class="stat"><div class="ic tom-success"><i class="bi bi-calendar-check"></i></div><div class="num"><?= (int) $r['pedidos_hoje'] ?></div><div class="rot">Vendas hoje</div></div>
+    </div></div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<form class="barra-filtros" method="get">
+    <div class="busca"><i class="bi bi-search"></i><input class="form-control" name="busca" value="<?= e($f['busca']) ?>" placeholder="Nº do pedido, produto, pagamento ou vendedor"></div>
+    <?php foreach (['status', 'ordem', 'dias'] as $k): ?><input type="hidden" name="<?= $k ?>" value="<?= e($f[$k]) ?>"><?php endforeach; ?>
+    <button class="btn btn-primary"><i class="bi bi-search"></i><span class="so-tablet-pc">Buscar</span></button>
+</form>
+<div class="chips mb-2">
+    <a class="chip <?= !$f['status'] ? 'ativo' : '' ?>" href="<?= e($url(['status' => ''])) ?>">Todas</a>
+    <a class="chip <?= $f['status'] === 'concluido' ? 'ativo' : '' ?>" href="<?= e($url(['status' => 'concluido'])) ?>"><i class="bi bi-check2-circle"></i> Concluídas</a>
+    <a class="chip <?= $f['status'] === 'cancelado' ? 'ativo' : '' ?>" href="<?= e($url(['status' => 'cancelado'])) ?>"><i class="bi bi-x-circle"></i> Canceladas</a>
+    <?php foreach (['1' => 'Hoje', '7' => '7 dias', '30' => '30 dias'] as $d => $rot): ?>
+        <a class="chip <?= (string) $f['dias'] === $d ? 'ativo' : '' ?>" href="<?= e($url(['dias' => (string) $f['dias'] === $d ? '' : $d])) ?>"><i class="bi bi-calendar3"></i> <?= $rot ?></a>
+    <?php endforeach; ?>
+</div>
+<div class="chips mb-3">
+    <?php foreach (['recentes' => 'Recentes', 'valor' => 'Maior valor', 'itens' => 'Mais itens'] as $k => $rot): ?>
+        <a class="chip <?= $f['ordem'] === $k ? 'ativo' : '' ?>" style="padding:6px 12px;font-size:.78rem" href="<?= e($url(['ordem' => $k])) ?>"><?= $rot ?></a>
+    <?php endforeach; ?>
+</div>
 
-<script>
-setTimeout(() => {
-    const alerta = document.querySelector('.alert');
-
-    if(alerta){
-        alerta.remove();
-    }
-}, 3000);
-</script>
-
-</body>
-</html>
+<?php if (!$pedidos): ?>
+    <div class="cartao vazio"><i class="bi bi-receipt"></i><b>Nenhuma venda encontrada</b>As vendas feitas no caixa aparecem aqui.<div class="mt-3"><a href="vender.php" class="btn btn-primary"><i class="bi bi-cart3"></i> Ir para o caixa</a></div></div>
+<?php endif; ?>
+<div class="grade">
+<?php foreach ($pedidos as $p): $canc = $p['status'] === 'cancelado'; ?>
+    <a class="item text-reset <?= $canc ? 'borda-danger' : '' ?>" href="recibo.php?id=<?= $p['id_pedido'] ?>" style="<?= $canc ? 'opacity:.75' : '' ?>">
+        <div class="item-topo">
+            <div class="item-ic tom-<?= $canc ? 'danger' : 'success' ?>"><i class="bi bi-<?= $canc ? 'x-circle' : 'bag-check' ?>"></i></div>
+            <div class="flex-grow-1 min-w-0"><h3>Pedido #<?= $p['id_pedido'] ?></h3><div class="sub"><?= dataHoraBR($p['created_at']) ?></div></div>
+            <div class="text-end"><div class="preco" style="<?= $canc ? 'text-decoration:line-through' : '' ?>"><?= dinheiro($p['total']) ?></div><small class="muted"><?= (int) $p['quantidade_itens'] ?> item(ns)</small></div>
+        </div>
+        <div class="text-2 text-truncate" style="font-size:.85rem"><?= e($p['resumo_itens'] ?: '—') ?></div>
+        <div class="tags">
+            <span class="pill tom-info"><i class="bi bi-credit-card"></i> <?= e($p['forma'] ?? 'Não informado') ?></span>
+            <?php if ($p['periodo']): ?><span class="pill tom-muted"><i class="bi bi-clock"></i> <?= e($p['periodo']) ?></span><?php endif; ?>
+            <span class="pill tom-purple"><i class="bi bi-person"></i> <?= e(primeiroNome($p['usuario'] ?? '—')) ?></span>
+            <?php if ((float) $p['desconto'] > 0): ?><span class="pill tom-warning">−<?= dinheiro($p['desconto']) ?></span><?php endif; ?>
+            <?php if ($canc): ?><span class="pill tom-danger">Cancelada</span><?php endif; ?>
+        </div>
+    </a>
+<?php endforeach; ?>
+</div>
+<?php include 'layout/fim.php'; ?>

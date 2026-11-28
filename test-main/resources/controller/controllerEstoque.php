@@ -1,136 +1,56 @@
 <?php
+// Entrada, saída (perda/avaria), ajuste, transferência e baixa de vencidos.
+require_once '../lib/app.php';
+$usuario = exigirLogin();
+verificarCsrf();
 
-require_once '../model/Estoque.php';
-require_once '../dao/EstoqueDao.php';
-require_once '../dao/VendaDao.php';
-
-if ($_POST['acao'] === "Salvar") {
-
-    try {
-
-        $idProduto = $_POST['idProduto'];
-        $idArmazenamento = $_POST['idArmazenamento'];
-        $quantidade = intval($_POST['quantidade']);
-
-        $estoqueExistente = EstoqueDao::buscarProdutoArmazenamento(
-            $idProduto,
-            $idArmazenamento
-        );
-
-        if ($estoqueExistente) {
-
-            $novaQuantidade = intval($estoqueExistente['quantidade']) + $quantidade;
-
-            EstoqueDao::alterarQuantidade(
-                $estoqueExistente['id_estoque'],
-                $novaQuantidade
-            );
-
-            header("Location: ../views/estoque.php?entrada=1");
-            exit();
-
-        } else {
-
-            $estoque = new Estoque();
-
-            $estoque->setIdProduto($idProduto);
-            $estoque->setIdArmazenamento($idArmazenamento);
-            $estoque->setQuantidade($quantidade);
-            $estoque->setStatus(1);
-
-            EstoqueDao::insert($estoque);
-
-            header("Location: ../views/estoque.php?sucesso=1");
-            exit();
-        }
-
-    } catch(Exception $e) {
-        header("Location: ../views/estoque.php?erro=1");
-        exit();
+$acao = $_POST['acao'] ?? '';
+$id = (int) ($_POST['id'] ?? 0);
+try {
+    switch ($acao) {
+        case 'Salvar': // nova entrada (cadastroEstoque.php)
+        case 'Entrada': // entrada rápida pelo cartão do estoque
+            if ($acao === 'Entrada') {
+                $l = EstoqueDao::buscar($id);
+                if (!$l) {
+                    throw new Exception('Lote não encontrado.');
+                }
+                $_POST['idProduto'] = $l['id_produto'];
+                $_POST['idArmazenamento'] = $l['id_armazenamento'];
+                $_POST['validade'] = $_POST['validade'] ?? $l['data_validade'];
+                $_POST['lote'] = $_POST['lote'] ?? $l['lote'];
+            }
+            $idLote = EstoqueDao::entrada((int) $_POST['idProduto'], (int) $_POST['idArmazenamento'], $_POST['quantidade'] ?? 0,
+                $_POST['validade'] ?? '', $_POST['lote'] ?? '', $usuario, trim($_POST['observacao'] ?? ''));
+            $l = EstoqueDao::buscar($idLote);
+            flash('ok', "Entrada registrada: +{$_POST['quantidade']} de {$l['produto']}" . ($l['data_validade'] ? ' (validade ' . dataBR($l['data_validade']) . ')' : '') . '.');
+            break;
+        case 'Saida':
+            EstoqueDao::saida($id, $_POST['quantidade'] ?? 0, $_POST['motivo'] ?? '', $usuario, trim($_POST['observacao'] ?? ''));
+            flash('ok', 'Saída registrada no histórico.');
+            break;
+        case 'Ajustar':
+            EstoqueDao::ajustar($id, $_POST['quantidade'] ?? '', $usuario, trim($_POST['observacao'] ?? ''));
+            flash('ok', 'Quantidade ajustada.');
+            break;
+        case 'Transferir':
+            EstoqueDao::transferir($id, (int) ($_POST['destino'] ?? 0), $_POST['quantidade'] ?? 0, $usuario);
+            flash('ok', 'Transferência feita.');
+            break;
+        case 'BaixaVencido':
+            EstoqueDao::baixarVencido($id, $usuario);
+            flash('ok', 'Baixa registrada como perda por vencimento.');
+            break;
+        case 'Delete':
+            EstoqueDao::excluir($id);
+            flash('ok', 'Lote excluído.');
+            break;
+    }
+} catch (Exception $e) {
+    flash('erro', $e->getMessage());
+    if ($acao === 'Salvar') {
+        $_SESSION['form_estoque'] = $_POST;
+        redirecionar('../views/cadastroEstoque.php');
     }
 }
-
-if ($_POST['acao'] === "Delete") {
-    try {
-        EstoqueDao::delete($_POST['id']);
-        header("Location: ../views/estoque.php?excluido=1");
-        exit();
-    } catch(Exception $e) {
-        echo 'Exceção capturada: ', $e->getMessage(), "\n";
-    }
-}
-
-if ($_POST['acao'] === "Update") {
-
-    $estoque = new Estoque();
-
-    $estoque->setIdProduto($_POST['idProduto']);
-    $estoque->setIdArmazenamento($_POST['idArmazenamento']);
-    $estoque->setQuantidade($_POST['quantidade']);
-    $estoque->setStatus($_POST['status']);
-    $estoque->setId($_POST['id']);
-
-    try {
-        EstoqueDao::update($estoque);
-        header("Location: ../views/estoque.php?update=1");
-        exit();
-    } catch(Exception $e) {
-        echo 'Exceção capturada: ', $e->getMessage(), "\n";
-    }
-}
-
-if ($_POST['acao'] === "AdicionarQuantidade") {
-
-    $estoqueAtual = EstoqueDao::selectById($_POST['id']);
-
-    $novaQuantidade = intval($estoqueAtual['quantidade']) + intval($_POST['quantidade']);
-
-    try {
-        EstoqueDao::alterarQuantidade($_POST['id'], $novaQuantidade);
-
-        header("Location: ../views/estoque.php?entrada=1");
-        exit();
-
-    } catch (Exception $e) {
-        header("Location: ../views/estoque.php?erro=1");
-        exit();
-    }
-}
-
-if ($_POST['acao'] === "RemoverQuantidade") {
-
-    $estoqueAtual = EstoqueDao::selectById($_POST['id']);
-
-    $quantidadeRemovida = intval($_POST['quantidade']);
-    $novaQuantidade = intval($estoqueAtual['quantidade']) - $quantidadeRemovida;
-
-    if ($novaQuantidade < 0) {
-        header("Location: ../views/estoque.php?erro=1");
-        exit();
-    }
-
-    try {
-
-        EstoqueDao::alterarQuantidade($_POST['id'], $novaQuantidade);
-
-        $venda = [
-            'id_estoque' => $_POST['id'],
-            'id_produto' => $estoqueAtual['id_produto'],
-            'id_armazenamento' => $estoqueAtual['id_armazenamento'],
-            'id_periodo' => $_POST['id_periodo'],
-            'quantidade' => $quantidadeRemovida,
-            'data_venda' => date('Y-m-d')
-        ];
-
-        VendaDao::insert($venda);
-
-        header("Location: ../views/estoque.php?saida=1");
-        exit();
-
-    } catch (Exception $e) {
-        echo "Erro: " . $e->getMessage();
-        exit();
-    }
-}
-
-?>
+voltar('../views/estoque.php');

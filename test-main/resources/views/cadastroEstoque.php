@@ -1,116 +1,116 @@
 <?php
-include 'sessao.php';
-require_once "../dao/EstoqueDao.php";
-require_once "../dao/ProdutoDao.php";
-require_once '../dao/ArmazenamentoDao.php';
-$produto = ProdutoDao::selectById($_POST['id']);
-$armazenamentos = ArmazenamentoDao::selectAll();
-
-
+// Entrada de mercadoria: produto, local, quantidade e validade (preenchida
+// com o prazo padrão do produto). Validade diferente vira outro lote.
+require_once '../lib/app.php';
+$usuario = exigirLogin();
+$form = $_SESSION['form_estoque'] ?? [];
+unset($_SESSION['form_estoque']);
+$produtos = ProdutoDao::opcoesSelect();
+$locais = EstoqueDao::locais();
+$lotes = Conexao::linhas('SELECT id_produto, id_armazenamento, data_validade, lote, quantidade FROM estoque WHERE quantidade > 0');
+$idProduto = (int) ($form['idProduto'] ?? $_GET['produto'] ?? 0);
+$titulo = 'Entrada no estoque';
+$subtitulo = 'Receber mercadoria';
+$ativo = 'estoque';
+include 'layout/inicio.php';
 ?>
-
-
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cadastro de Estoque</title>
-    <link rel="icon" href="../public/Logo/logo.png" type="image/png">
-    <link rel="stylesheet" href="../cadastro_produto/style_cadastr.css">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../css/cadastro_produto.css">
-    <link rel="stylesheet" href="../css/navbar.css">
-    <link rel="stylesheet" href="../css/home.css">
-</head>
-<body>
-
-    
-    <div class="container-fluid p-0 dashboard-container">
-        <div class="row g-0">
-            <aside class="col-14 col-md-2">
-                <?php include 'navbarLateral.php'; ?>
-
-                
-            </aside>       
-            
-            
-            <main class="content col-12 col-md-10">
-
-                <div class="page-header">
-                    <div class="d-flex align-items-center gap-3 mb-2">
-                        <a href="javascript:history.back()" 
-                        class="btn text-white d-inline-flex align-items-center justify-content-center cursor-pointer" 
-                        style="width: 40px; height: 40px; border-radius: 50%; background-color: #6f42c1; border: none; transition: background-color 0.2s;"
-                        onmouseover="this.style.backgroundColor='#5a32a3'"
-                        onmouseout="this.style.backgroundColor='#6f42c1'">
-                            <i class="bi bi-arrow-left" style="font-size: 1.25rem; line-height: 1;"></i>
-                        </a>
-                        <h1 class="m-0">Cadastrar Estoque</h1>
-                    </div>
-                        <p class="text-muted m-0" style="padding-left: 52px;">Preencha o formulário abaixo para cadastrar no estoque!</p>
+<form method="post" action="../controller/controllerEstoque.php" class="row g-3" id="formEntrada">
+    <?= csrfCampo() ?><input type="hidden" name="acao" value="Salvar"><input type="hidden" name="voltar" value="../views/estoque.php">
+    <div class="col-lg-7">
+        <div class="cartao">
+            <div class="cartao-titulo"><h3>Mercadoria</h3></div>
+            <div class="mb-3">
+                <label class="form-label">Produto *</label>
+                <select class="form-select" name="idProduto" id="produto" required>
+                    <option value="">Selecione o produto</option>
+                    <?php foreach ($produtos as $p): ?>
+                        <option value="<?= $p['id_produto'] ?>" data-dias="<?= (int) $p['validade_dias'] ?>" data-custo="<?= $p['custo'] ?>" <?= $idProduto === (int) $p['id_produto'] ? 'selected' : '' ?>><?= e($p['nome']) ?><?= $p['validade_dias'] ? ' · validade ' . (int) $p['validade_dias'] . 'd' : '' ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Local de armazenamento *</label>
+                <select class="form-select" name="idArmazenamento" id="local" required>
+                    <option value="">Selecione o armazenamento</option>
+                    <?php foreach ($locais as $l): ?>
+                        <option value="<?= $l['id_armazenamento'] ?>" data-livre="<?= max(0, $l['capacidade'] - $l['ocupacao']) ?>" <?= (int) ($form['idArmazenamento'] ?? 0) === (int) $l['id_armazenamento'] ? 'selected' : '' ?>><?= e($l['nome']) ?><?= $l['local'] ? ' · ' . e($l['local']) : '' ?> (<?= max(0, $l['capacidade'] - $l['ocupacao']) ?> livres)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="row g-3">
+                <div class="col-sm-4">
+                    <label class="form-label">Quantidade *</label>
+                    <input class="form-control" type="number" name="quantidade" id="quantidade" min="1" required value="<?= e($form['quantidade'] ?? 1) ?>">
                 </div>
-
-            <?php if(isset($_GET['sucesso'])) { ?>
-                <div class="alert alert-success">
-                    Estoque cadastrado com sucesso!
+                <div class="col-sm-4">
+                    <label class="form-label">Validade</label>
+                    <input class="form-control" type="date" name="validade" id="validade" min="<?= hojeISO() ?>" value="<?= e($form['validade'] ?? '') ?>">
+                    <div class="form-text" id="dicaValidade">Deixe vazio se não vence.</div>
                 </div>
-                    <?php } ?>
-
-                    <?php if(isset($_GET['erro'])) { ?>
-                        <div class="alert alert-danger">
-                            Erro ao cadastrar estoque.
-                        </div>
-            <?php } ?>
-
-                <form action="../controller/controllerEstoque.php" method="POST" class="form-container">
-                    <input type="hidden" name="acao" value="Salvar">
-                    <div class="form-section">
-                        <div class="form-row">
-                            <div class="form-group">
-                                <input type="hidden" id="id_produto" name="idProduto" placeholder="Nome do Produto" value="<?= $produto['id_produto'] ?>">
-                                <label for="nome">Nome</label>
-                                <input
-                                type="text"
-                                value="<?= $produto['nome'] ?>"
-                                readonly>
-                            </div>
-                            <div class="form-group">
-                                <label for="armazenamento">Armazenamento</label>
-                                <select id="id_armazenamento" name="idArmazenamento">
-                                    <option value="">Armazenamento</option>
-
-                                    <?php foreach($armazenamentos as $armazenamento) { ?>
-                                        <option value="<?= $armazenamento['id_armazenamento'] ?>">
-                                            <?= $armazenamento  ['nome'] ?>
-                                        </option>
-                                    <?php } ?>
-
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="form-row">
-                            <div class="form-group">
-                                <label for="capacidade">Quantidade</label>
-                                <input type="number" id="quantidade" name="quantidade" placeholder="Quantidade no Estoque" step="0.01">
-                            </div>
-                        </div>
-
-                        
-
-                    
-                    
-                        <div class="form-actions">
-                            <button type="submit" class="btn-submit">Cadastrar Estoque</button>
-                        </div>
-                    </div>
-                </form>
-            </main>
+                <div class="col-sm-4">
+                    <label class="form-label">Lote</label>
+                    <input class="form-control" name="lote" maxlength="40" placeholder="Automático" value="<?= e($form['lote'] ?? '') ?>">
+                </div>
+                <div class="col-12">
+                    <label class="form-label">Observação</label>
+                    <input class="form-control" name="observacao" maxlength="150" placeholder="Ex.: nota fiscal 1234 (opcional)" value="<?= e($form['observacao'] ?? '') ?>">
+                </div>
+            </div>
+        </div>
     </div>
-
-    <script src="../js/cadastro_produto.js"></script>
-</body>
-</html>
+    <div class="col-lg-5">
+        <div class="cartao">
+            <div class="cartao-titulo"><h3>Resumo</h3></div>
+            <div id="resumo" class="d-grid gap-2" style="font-size:.9rem"></div>
+            <button class="btn btn-primary btn-lg w-100 mt-3" type="submit"><i class="bi bi-box-arrow-in-down"></i> Adicionar ao estoque</button>
+            <a href="estoque.php" class="btn btn-claro w-100 mt-2">Cancelar</a>
+        </div>
+    </div>
+</form>
+<script>
+(function () {
+  const lotes = <?= json_encode($lotes) ?>;
+  const $ = (id) => document.getElementById(id);
+  const hoje = new Date();
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const br = (s) => s ? s.split('-').reverse().join('/') : '—';
+  const real = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  let ultimoProduto = $('produto').value;
+  const prazo = () => +($('produto').selectedOptions[0]?.dataset.dias || 0);
+  const preencher = (forcar) => {
+    const d = prazo();
+    if (d && (forcar || !$('validade').value)) {
+      const v = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + d);
+      $('validade').value = `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+    }
+    if (!d && forcar) $('validade').value = '';
+    $('dicaValidade').textContent = d ? `Padrão do produto: ${d} dia(s). Pode mudar.` : 'Este produto não tem validade padrão.';
+  };
+  const resumo = () => {
+    const p = $('produto').value, l = $('local').value, v = $('validade').value || null, q = +$('quantidade').value || 0;
+    const linhas = [];
+    if (p && l) {
+      const mesmo = lotes.find((x) => x.id_produto == p && x.id_armazenamento == l && (x.data_validade || null) === v);
+      const outros = lotes.filter((x) => x.id_produto == p && x.id_armazenamento == l && (x.data_validade || null) !== v);
+      const total = lotes.filter((x) => x.id_produto == p).reduce((s, x) => s + +x.quantidade, 0);
+      if (mesmo) linhas.push(['bi-box-seam', 'Já neste lote', `${mesmo.quantidade} un. (${mesmo.lote || 'sem código'})`]);
+      else if (outros.length) linhas.push(['bi-diagram-3', 'Validade nova: vira outro lote', `${outros.reduce((s, x) => s + +x.quantidade, 0)} un. em outros lotes`]);
+      else linhas.push(['bi-stars', 'Lote novo neste local', '']);
+      linhas.push(['bi-plus-circle', 'Entrada', `+${q} un.`]);
+      linhas.push(['bi-check2-circle', 'Saldo deste lote', `${(mesmo ? +mesmo.quantidade : 0) + q} un.`]);
+      linhas.push(['bi-boxes', 'Total do produto depois', `${total + q} un.`]);
+      linhas.push(['bi-calendar-event', 'Validade', br(v)]);
+      const livre = +$('local').selectedOptions[0].dataset.livre;
+      if (q > livre) linhas.push(['bi-exclamation-triangle text-warning', 'Atenção', `o local só tem ${livre} lugares livres`]);
+      const custo = +$('produto').selectedOptions[0].dataset.custo || 0;
+      linhas.push(['bi-cash', 'Custo da entrada', real(custo * q)]);
+    }
+    $('resumo').innerHTML = linhas.length ? linhas.map(([i, a, b]) => `<div class="d-flex justify-content-between gap-2"><span class="muted"><i class="bi ${i}"></i> ${a}</span><b>${b}</b></div>`).join('')
+      : '<div class="vazio py-3"><i class="bi bi-box-arrow-in-down"></i>Escolha o produto e o local.</div>';
+  };
+  $('produto').addEventListener('change', () => { preencher(true); ultimoProduto = $('produto').value; resumo(); });
+  ['local', 'quantidade', 'validade'].forEach((id) => $(id).addEventListener('input', resumo));
+  preencher(false); resumo();
+})();
+</script>
+<?php include 'layout/fim.php'; ?>

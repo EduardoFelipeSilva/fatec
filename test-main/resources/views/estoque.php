@@ -1,520 +1,123 @@
 <?php
-
-include 'sessao.php';
-require_once '../dao/EstoqueDao.php';
-require_once "../dao/PeriodoDao.php";
-
-$periodos = PeriodoDao::selectAll();
-
-$limite = 10;
-
-$pagina = isset($_GET['pagina']) ? (int) $_GET['pagina'] : 1;
-
-if ($pagina < 1) {
-    $pagina = 1;
-}
-
-$inicio = ($pagina - 1) * $limite;
-
-$buscaEstoque = $_GET['buscaEstoque'] ?? '';
-$ordenarPor = $_GET['ordenarPor'] ?? 'id_estoque';
-$ordem = $_GET['ordem'] ?? 'DESC';
-
-$estoques = EstoqueDao::selectDashboard(
-    $inicio,
-    $limite,
-    $buscaEstoque,
-    $ordenarPor,
-    $ordem
-);
-
-$totalEstoques = EstoqueDao::totalDashboard($buscaEstoque);
-$totalPaginas = ceil($totalEstoques / $limite);
-
+// Estoque: cada lote em um cartão, com quantidade, validade, ocupação do local
+// e as ações de entrada, saída, ajuste e transferência.
+require_once '../lib/app.php';
+$usuario = exigirLogin();
+$f = [
+    'busca' => trim($_GET['busca'] ?? ''),
+    'filtro' => opcao('filtro', ['todos', 'baixo', 'validade'], 'todos'),
+    'ordem' => opcao('ordem', array_keys(EstoqueDao::ORDENS), 'recentes'),
+    'local' => (int) ($_GET['local'] ?? 0),
+];
+$lotes = EstoqueDao::listar($f);
+$cont = EstoqueDao::contagens();
+$locais = EstoqueDao::locais();
+$titulo = 'Estoque';
+$subtitulo = count($lotes) . ' lote(s) em estoque';
+$ativo = 'estoque';
+$acoesTopo = '<a href="movimentacoes.php" class="icone-btn" title="Histórico de movimentações" aria-label="Histórico de movimentações"><i class="bi bi-clock-history"></i></a>
+    <a href="cadastroEstoque.php" class="btn btn-suave so-pc"><i class="bi bi-box-arrow-in-down"></i> Nova entrada</a>';
+$url = fn($m) => 'estoque.php?' . http_build_query(array_filter(array_merge($f, $m), fn($v) => $v !== '' && $v !== 0 && $v !== 'todos'));
+$self = 'estoque.php?' . http_build_query($_GET);
+include 'layout/inicio.php';
 ?>
+<form class="barra-filtros" method="get">
+    <div class="busca"><i class="bi bi-search"></i><input class="form-control" name="busca" value="<?= e($f['busca']) ?>" placeholder="Buscar produto, local, lote ou código"></div>
+    <select class="form-select" name="local" style="max-width:230px" onchange="this.form.submit()">
+        <option value="">Todos os locais</option>
+        <?php foreach ($locais as $l): ?><option value="<?= $l['id_armazenamento'] ?>" <?= $f['local'] == $l['id_armazenamento'] ? 'selected' : '' ?>><?= e($l['nome']) ?></option><?php endforeach; ?>
+    </select>
+    <input type="hidden" name="filtro" value="<?= e($f['filtro']) ?>"><input type="hidden" name="ordem" value="<?= e($f['ordem']) ?>">
+    <button class="btn btn-primary"><i class="bi bi-search"></i><span class="so-tablet-pc">Buscar</span></button>
+</form>
+<div class="chips mb-2">
+    <a class="chip <?= $f['filtro'] === 'todos' ? 'ativo' : '' ?>" href="<?= e($url(['filtro' => 'todos'])) ?>"><i class="bi bi-grid"></i> Todos <span class="n"><?= $cont['todos'] ?></span></a>
+    <a class="chip <?= $f['filtro'] === 'baixo' ? 'ativo' : '' ?>" href="<?= e($url(['filtro' => 'baixo'])) ?>"><i class="bi bi-exclamation-triangle"></i> Baixo <span class="n"><?= $cont['baixo'] ?></span></a>
+    <a class="chip <?= $f['filtro'] === 'validade' ? 'ativo' : '' ?>" href="<?= e($url(['filtro' => 'validade'])) ?>"><i class="bi bi-hourglass-split"></i> Vencendo <span class="n"><?= $cont['validade'] ?></span></a>
+</div>
+<div class="chips mb-3">
+    <?php foreach (['recentes' => 'Recentes', 'produto' => 'Produto', 'local' => 'Local', 'validade' => 'Validade', 'quantidade' => 'Quantidade'] as $k => $r): ?>
+        <a class="chip <?= $f['ordem'] === $k ? 'ativo' : '' ?>" style="padding:6px 12px;font-size:.78rem" href="<?= e($url(['ordem' => $k])) ?>"><?= $r ?></a>
+    <?php endforeach; ?>
+</div>
 
-<!DOCTYPE html>
-<html lang="pt-BR">
+<?php if (!$lotes): ?>
+    <div class="cartao vazio"><i class="bi bi-box-seam"></i><b>Nada encontrado</b>Nenhum lote com esses filtros.<div class="mt-3"><a href="cadastroEstoque.php" class="btn btn-primary"><i class="bi bi-plus-lg"></i> Dar entrada</a></div></div>
+<?php endif; ?>
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Estoque</title>
-    <link rel="icon" href="../public/Logo/logo.png" type="image/png">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../css/venda.css">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <link rel="stylesheet" href="../css/navbar.css">
-</head>
-
-<body>
-
-<div class="dashboard-container">
-
-    <?php include "navbarLateral.php"; ?>
-
-    <main class="content">
-
-        <header class="main-header">
-            <div class="header-left">
-                <h1>Olá <?= htmlspecialchars($_SESSION['usuario_nome'] ?? 'Usuário') ?></h1>
+<div class="grade">
+<?php foreach ($lotes as $l):
+    $vencido = $l['faixa'] && $l['faixa']['chave'] === 'vencido';
+    $ocup = $l['capacidade'] ? min(100, $l['ocupacao'] / $l['capacidade'] * 100) : 0;
+    $borda = $l['faixa'] && $l['faixa']['chave'] !== 'verde' ? 'borda-' . $l['faixa']['tom'] : '';
+    $campos = e(json_encode(['id' => $l['id_estoque'], 'produto' => $l['produto'], 'local' => $l['armazenamento'], 'qtd' => (int) $l['quantidade'], 'lote' => $l['lote'] ?: 'sem lote'], JSON_UNESCAPED_UNICODE)); ?>
+    <div class="item <?= $borda ?>">
+        <div class="item-topo">
+            <div class="qtd-box"><b><?= (int) $l['quantidade'] ?></b><small>unid.</small></div>
+            <div class="flex-grow-1 min-w-0">
+                <h3><?= e($l['produto']) ?></h3>
+                <div class="sub"><i class="bi bi-geo-alt"></i> <?= e($l['armazenamento']) ?><?= $l['setor'] ? ' · ' . e($l['setor']) : '' ?></div>
+                <div class="tags mt-2">
+                    <?php if ($l['faixa']): ?><span class="pill tom-<?= $l['faixa']['tom'] ?>"><i class="bi bi-<?= $l['faixa']['icone'] ?>"></i> <?= textoDias($l['dias']) ?></span><?php endif; ?>
+                    <?php if ($l['baixo']): ?><span class="pill tom-warning"><i class="bi bi-exclamation-triangle"></i> Baixo (<?= (int) $l['total_produto'] ?>/<?= (int) $l['estoque_minimo'] ?>)</span><?php endif; ?>
+                </div>
             </div>
-        </header>
-
-        <section class="sales-table-container">
-
-            <div class="table-header">
-
-                <h2>Estoque</h2>
-
-                <form method="GET" class="table-controls">
-
-                    <div class="search-box small">
-                        <span class="material-icons">search</span>
-
-                        <input
-                            type="text"
-                            name="buscaEstoque"
-                            placeholder="Buscar estoque..."
-                            value="<?= htmlspecialchars($buscaEstoque) ?>"
-                        >
-                    </div>
-
-                    <select name="ordenarPor" class="form-select">
-
-                        <option value="produto_nome" <?= ($ordenarPor == 'produto_nome') ? 'selected' : '' ?>>
-                            Produto
-                        </option>
-
-                        <option value="armazenamento_nome" <?= ($ordenarPor == 'armazenamento_nome') ? 'selected' : '' ?>>
-                            Armazenamento
-                        </option>
-
-                        <option value="quantidade" <?= ($ordenarPor == 'quantidade') ? 'selected' : '' ?>>
-                            Quantidade
-                        </option>
-
-                        <option value="id_status" <?= ($ordenarPor == 'id_status') ? 'selected' : '' ?>>
-                            Status
-                        </option>
-
-                    </select>
-
-                    <select name="ordem" class="form-select">
-                        <option value="DESC" <?= ($ordem == 'DESC') ? 'selected' : '' ?>>
-                            Desc
-                        </option>
-
-                        <option value="ASC" <?= ($ordem == 'ASC') ? 'selected' : '' ?>>
-                            Asc
-                        </option>
-                    </select>
-
-                    <button type="submit" class="btn btn-purple">
-                        Filtrar
-                    </button>
-
+        </div>
+        <div class="d-flex justify-content-between muted" style="font-size:.8rem">
+            <span>Lote <b class="text-2"><?= e($l['lote'] ?: '—') ?></b></span>
+            <span>Validade <b class="text-2"><?= dataBR($l['data_validade']) ?></b></span>
+        </div>
+        <div>
+            <div class="d-flex justify-content-between muted" style="font-size:.75rem"><span>Ocupação do local</span><span><?= (int) $l['ocupacao'] ?>/<?= (int) $l['capacidade'] ?></span></div>
+            <div class="barra <?= $ocup > 90 ? 'danger' : ($ocup > 70 ? 'warning' : 'info') ?> mt-1"><span style="width:<?= max(2, $ocup) ?>%"></span></div>
+        </div>
+        <div class="acoes">
+            <?php if ($vencido): ?>
+                <form method="post" action="../controller/controllerEstoque.php" class="flex-grow-1 d-flex" data-confirmar="Dar baixa em <?= (int) $l['quantidade'] ?> un. de <?= e($l['produto']) ?> como perda por vencimento?" data-botao="Dar baixa">
+                    <?= csrfCampo() ?><input type="hidden" name="acao" value="BaixaVencido"><input type="hidden" name="id" value="<?= $l['id_estoque'] ?>"><input type="hidden" name="voltar" value="<?= e($self) ?>">
+                    <button class="btn btn-danger btn-sm flex-grow-1"><i class="bi bi-trash3"></i> Dar baixa (vencido)</button>
                 </form>
-
+            <?php else: ?>
+                <button class="btn btn-tom-success btn-sm" data-bs-toggle="modal" data-bs-target="#modalEntrada" data-campos="<?= $campos ?>"><i class="bi bi-plus-circle"></i> Entrada</button>
+                <a class="btn btn-tom-danger btn-sm" href="vender.php?produto=<?= $l['id_produto'] ?>"><i class="bi bi-cart3"></i> Vender</a>
+            <?php endif; ?>
+            <div class="dropdown">
+                <button class="btn btn-claro btn-sm btn-icone" data-bs-toggle="dropdown" aria-label="Mais ações de <?= e($l['produto']) ?>"><i class="bi bi-three-dots"></i></button>
+                <div class="dropdown-menu dropdown-menu-end">
+                    <button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalSaida" data-campos="<?= $campos ?>"><i class="bi bi-box-arrow-up"></i> Saída (perda, avaria, consumo)</button>
+                    <button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalTransferir" data-campos="<?= $campos ?>"><i class="bi bi-arrow-left-right"></i> Transferir de local</button>
+                    <button class="dropdown-item" data-bs-toggle="modal" data-bs-target="#modalAjustar" data-campos="<?= $campos ?>"><i class="bi bi-sliders"></i> Ajustar pela contagem</button>
+                    <a class="dropdown-item" href="movimentacoes.php?lote=<?= $l['id_estoque'] ?>"><i class="bi bi-clock-history"></i> Histórico deste lote</a>
+                </div>
             </div>
-
-            <?php if(isset($_GET['sucesso'])) { ?>
-                <div class="alert alert-success">
-                    Estoque cadastrado com sucesso!
-                </div>
-            <?php } ?>
-
-            <?php if(isset($_GET['update'])) { ?>
-                <div class="alert alert-success">
-                    Estoque atualizado com sucesso!
-                </div>
-            <?php } ?>
-
-            <?php if(isset($_GET['entrada'])) { ?>
-                <div class="alert alert-success">
-                    Entrada adicionada ao estoque com sucesso!
-                </div>
-            <?php } ?>
-
-            <?php if(isset($_GET['saida'])) { ?>
-                <div class="alert alert-success">
-                    Saída removida do estoque com sucesso!
-                </div>
-            <?php } ?>
-
-            <?php if(isset($_GET['erro'])) { ?>
-                <div class="alert alert-danger">
-                    Ocorreu um erro na operação.
-                </div>
-            <?php } ?>
-
-            <div class="table-responsive">
-
-                <table class="table align-middle estoque-table">
-
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Produto</th>
-                            <th class="text-nowrap">Armazenamento</th>
-                            <th>Quantidade</th>
-                            <th>Status</th>
-                            <th>Adicionar</th>
-                            <th>Remover </th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                    <?php if(count($estoques) > 0): ?>
-
-                        <?php foreach($estoques as $estoque): ?>
-
-                            <tr>
-                                <td>
-                                    <?= $estoque['id_estoque'] ?>
-                                </td>
-
-                                <td>
-                                    <?= htmlspecialchars($estoque['produto_nome']) ?>
-                                </td>
-
-                                <td class="text-nowrap">
-                                    <?= htmlspecialchars($estoque['armazenamento_nome']) ?>
-                                </td>
-
-                                <td>
-                                    <?= htmlspecialchars($estoque['quantidade']) ?>
-                                </td>
-
-                                <td>
-                                    <?= htmlspecialchars($estoque['id_status']) ?>
-                                </td>
-
-                                <td>
-                                    <button
-                                        type="button"
-                                        class="icon-action border-0 bg-transparent btnEntradaEstoque"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalEntradaEstoque"
-
-                                        data-id="<?= $estoque['id_estoque'] ?>"
-                                        data-produto="<?= htmlspecialchars($estoque['produto_nome']) ?>"
-                                        data-armazenamento="<?= htmlspecialchars($estoque['armazenamento_nome']) ?>"
-                                        data-quantidade="<?= htmlspecialchars($estoque['quantidade']) ?>"
-
-                                        title="Adicionar quantidade">
-
-                                        <i class="bi bi-plus-circle-fill text-success"></i>
-
-                                    </button>
-                                </td>
-
-                                <td>
-                                    <button
-                                        type="button"
-                                        class="icon-action border-0 bg-transparent btnSaidaEstoque"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#modalSaidaEstoque"
-
-                                        data-id="<?= $estoque['id_estoque'] ?>"
-                                        data-produto="<?= htmlspecialchars($estoque['produto_nome']) ?>"
-                                        data-armazenamento="<?= htmlspecialchars($estoque['armazenamento_nome']) ?>"
-                                        data-quantidade="<?= htmlspecialchars($estoque['quantidade']) ?>"
-
-                                        title="Remover quantidade">
-
-                                        <i class="bi bi-dash-circle-fill text-danger"></i>
-
-                                    </button>
-                                </td>
-                            </tr>
-
-                        <?php endforeach; ?>
-
-                    <?php else: ?>
-
-                        <tr>
-                            <td colspan="7" class="text-center py-5">
-
-                                <div class="d-flex flex-column align-items-center">
-
-                                    <i class="bi bi-search" style="font-size: 50px; color: #999;"></i>
-
-                                    <h5 class="mt-3 mb-1">
-                                        Nenhum estoque encontrado
-                                    </h5>
-
-                                    <p class="text-muted mb-0">
-                                        Tente pesquisar outro item ou limpar os filtros.
-                                    </p>
-
-                                </div>
-
-                            </td>
-                        </tr>
-
-                    <?php endif; ?>
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-                <div class="table-footer">
-
-                    <div class="pagination-info">
-                        Mostrando página <?= $pagina ?> de <?= $totalPaginas ?>
-                    </div>
-
-                    <div class="pagination-controls">
-
-                        <?php if($pagina > 1): ?>
-                            <a href="?pagina=<?= $pagina - 1 ?>&buscaEstoque=<?= urlencode($buscaEstoque) ?>&ordenarPor=<?= $ordenarPor ?>&ordem=<?= $ordem ?>" class="page-link">
-                                <span class="material-icons">chevron_left</span>
-                            </a>
-                        <?php endif; ?>
-
-                        <?php for($i = 1; $i <= $totalPaginas; $i++): ?>
-                            <a href="?pagina=<?= $i ?>&buscaEstoque=<?= urlencode($buscaEstoque) ?>&ordenarPor=<?= $ordenarPor ?>&ordem=<?= $ordem ?>"
-                               class="page-link <?= ($i == $pagina) ? 'active' : '' ?>">
-                                <?= $i ?>
-                            </a>
-                        <?php endfor; ?>
-
-                        <?php if($pagina < $totalPaginas): ?>
-                            <a href="?pagina=<?= $pagina + 1 ?>&buscaEstoque=<?= urlencode($buscaEstoque) ?>&ordenarPor=<?= $ordenarPor ?>&ordem=<?= $ordem ?>" class="page-link">
-                                <span class="material-icons">chevron_right</span>
-                            </a>
-                        <?php endif; ?>
-
-                    </div>
-
-                </div>
-
-        </section>
-
-    </main>
-
-</div>
-
-<div class="modal fade" id="modalEntradaEstoque" tabindex="-1" aria-hidden="true">
-
-    <div class="modal-dialog modal-dialog-centered">
-
-        <div class="modal-content rounded-4 shadow">
-
-            <div class="modal-header bg-success text-white">
-
-                <h5 class="modal-title">
-                    <i class="bi bi-plus-circle-fill me-2"></i>
-                    Adicionar Estoque
-                </h5>
-
-                <button
-                    type="button"
-                    class="btn-close btn-close-white"
-                    data-bs-dismiss="modal">
-                </button>
-
-            </div>
-
-            <form action="../controller/controllerEstoque.php" method="POST">
-
-                <div class="modal-body p-4">
-
-                    <input type="hidden" name="acao" value="AdicionarQuantidade">
-                    <input type="hidden" name="id" id="entradaIdEstoque">
-
-                    <p class="mb-1">
-                        Produto:
-                        <strong id="entradaProdutoEstoque"></strong>
-                    </p>
-
-                    <p class="mb-1">
-                        Armazenamento:
-                        <strong id="entradaArmazenamentoEstoque"></strong>
-                    </p>
-
-                    <p class="mb-3">
-                        Quantidade atual:
-                        <strong id="entradaQuantidadeAtual"></strong>
-                    </p>
-
-                    <div class="mb-3">
-                        <label class="form-label">
-                            Quantidade para adicionar
-                        </label>
-
-                        <input
-                            type="number"
-                            name="quantidade"
-                            class="form-control"
-                            min="1"
-                            required
-                        >
-                    </div>
-
-                </div>
-
-                <div class="modal-footer">
-
-                    <button
-                        type="button"
-                        class="btn btn-secondary"
-                        data-bs-dismiss="modal">
-                        Cancelar
-                    </button>
-
-                    <button type="submit" class="btn btn-success">
-                        Adicionar
-                    </button>
-
-                </div>
-
-            </form>
-
         </div>
-
     </div>
-
+<?php endforeach; ?>
 </div>
 
-<div class="modal fade" id="modalSaidaEstoque" tabindex="-1" aria-hidden="true">
-
-    <div class="modal-dialog modal-dialog-centered">
-
-        <div class="modal-content rounded-4 shadow">
-
-            <div class="modal-header bg-danger text-white">
-
-                <h5 class="modal-title">
-                    <i class="bi bi-dash-circle-fill me-2"></i>
-                    Remover Estoque
-                </h5>
-
-                <button
-                    type="button"
-                    class="btn-close btn-close-white"
-                    data-bs-dismiss="modal">
-                </button>
-
-            </div>
-
-            <form action="../controller/controllerEstoque.php" method="POST">
-
-                <div class="modal-body p-4">
-
-                    <input type="hidden" name="acao" value="RemoverQuantidade">
-                    <input type="hidden" name="id" id="saidaIdEstoque">
-
-                    <p class="mb-1">
-                        Produto:
-                        <strong id="saidaProdutoEstoque"></strong>
-                    </p>
-
-                    <p class="mb-1">
-                        Armazenamento:
-                        <strong id="saidaArmazenamentoEstoque"></strong>
-                    </p>
-
-                    <p class="mb-3">
-                        Quantidade atual:
-                        <strong id="saidaQuantidadeAtual"></strong>
-                    </p>
-
-                    <div class="mb-3">
-                        <label class="form-label">
-                            Quantidade para remover
-                        </label>
-
-                        <input
-                            type="number"
-                            name="quantidade"
-                            class="form-control"
-                            min="1"
-                            required
-                        >
-                    </div>
-
-                                        <div class="mb-3">
-                        <label class="form-label">
-                            Período da venda
-                        </label>
-
-                        <select name="id_periodo" class="form-control" required>
-                            <option value="">Selecione o período</option>
-
-                            <?php foreach ($periodos as $periodo) { ?>
-                                <option value="<?= $periodo['id_periodo']; ?>">
-                                    <?= $periodo['nome']; ?>
-                                </option>
-                            <?php } ?>
-                        </select>
-                        </div>
-
+<?php
+// Modais das ações (os dados do lote chegam pelo botão, em data-campos)
+$modal = function ($id, $tituloM, $acao, $corpo, $botao, $cor = 'primary') use ($self) { ?>
+    <div class="modal fade" id="<?= $id ?>" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" method="post" action="../controller/controllerEstoque.php">
+                <?= csrfCampo() ?><input type="hidden" name="acao" value="<?= $acao ?>"><input type="hidden" name="id" data-campo="id"><input type="hidden" name="voltar" value="<?= e($self) ?>">
+                <div class="modal-header"><h5 class="modal-title"><?= $tituloM ?></h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button></div>
+                <div class="modal-body">
+                    <div class="previa mb-3"><b data-campo="produto"></b><div class="muted" style="font-size:.82rem"><span data-campo="local"></span> · lote <span data-campo="lote"></span> · <span data-campo="qtd"></span> un. agora</div></div>
+                    <?= $corpo ?>
                 </div>
-
-                <div class="modal-footer">
-
-                    <button
-                        type="button"
-                        class="btn btn-secondary"
-                        data-bs-dismiss="modal">
-                        Cancelar
-                    </button>
-
-                    <button type="submit" class="btn btn-danger">
-                        Remover
-                    </button>
-
-                </div>
-
+                <div class="modal-footer"><button type="button" class="btn btn-claro" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-<?= $cor ?>"><?= $botao ?></button></div>
             </form>
-
         </div>
-
     </div>
-
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-<script>
-const botoesEntrada = document.querySelectorAll('.btnEntradaEstoque');
-
-botoesEntrada.forEach(botao => {
-    botao.addEventListener('click', function () {
-        document.getElementById('entradaIdEstoque').value = this.getAttribute('data-id');
-        document.getElementById('entradaProdutoEstoque').innerText = this.getAttribute('data-produto');
-        document.getElementById('entradaArmazenamentoEstoque').innerText = this.getAttribute('data-armazenamento');
-        document.getElementById('entradaQuantidadeAtual').innerText = this.getAttribute('data-quantidade');
-    });
-});
-
-const botoesSaida = document.querySelectorAll('.btnSaidaEstoque');
-
-botoesSaida.forEach(botao => {
-    botao.addEventListener('click', function () {
-        document.getElementById('saidaIdEstoque').value = this.getAttribute('data-id');
-        document.getElementById('saidaProdutoEstoque').innerText = this.getAttribute('data-produto');
-        document.getElementById('saidaArmazenamentoEstoque').innerText = this.getAttribute('data-armazenamento');
-        document.getElementById('saidaQuantidadeAtual').innerText = this.getAttribute('data-quantidade');
-    });
-});
-</script>
-
-<script>
-setTimeout(() => {
-    const alerta = document.querySelector('.alert');
-
-    if(alerta){
-        alerta.remove();
-    }
-}, 3000);
-</script>
-
-</body>
-</html>
+<?php };
+$qtd = '<label class="form-label">Quantidade</label><input class="form-control" type="number" name="quantidade" min="1" required placeholder="0">';
+$modal('modalEntrada', 'Entrada no lote', 'Entrada', $qtd . '<div class="form-text">A mercadoria entra neste mesmo lote e validade. Para outra validade, use <a href="cadastroEstoque.php">Nova entrada</a>.</div>', '<i class="bi bi-plus-circle"></i> Adicionar', 'success');
+$modal('modalSaida', 'Saída do estoque', 'Saida', '<div class="mb-3"><label class="form-label">Motivo</label><select class="form-select" name="motivo" required><option value="perda">Perda</option><option value="avaria">Avaria / quebra</option><option value="consumo">Consumo interno</option><option value="devolucao">Devolução ao fornecedor</option></select><div class="form-text">Venda é feita pelo caixa (botão Vender), com pagamento e recibo.</div></div>' . $qtd . '<label class="form-label mt-3">Observação</label><input class="form-control" name="observacao" maxlength="150" placeholder="Opcional">', '<i class="bi bi-box-arrow-up"></i> Registrar saída', 'danger');
+$opcoesLocais = implode('', array_map(fn($x) => '<option value="' . $x['id_armazenamento'] . '">' . e($x['nome']) . ' (' . max(0, $x['capacidade'] - $x['ocupacao']) . ' livres)</option>', $locais));
+$modal('modalTransferir', 'Transferir de local', 'Transferir', '<div class="mb-3"><label class="form-label">Para onde</label><select class="form-select" name="destino" required><option value="">Selecione o local de destino</option>' . $opcoesLocais . '</select></div>' . $qtd, '<i class="bi bi-arrow-left-right"></i> Transferir');
+$modal('modalAjustar', 'Ajustar pela contagem', 'Ajustar', '<label class="form-label">Quantidade contada</label><input class="form-control" type="number" name="quantidade" min="0" required data-campo="qtd"><label class="form-label mt-3">Motivo</label><input class="form-control" name="observacao" maxlength="150" placeholder="Ex.: inventário do mês">', '<i class="bi bi-check2"></i> Salvar ajuste', 'warning');
+?>
+<a href="cadastroEstoque.php" class="btn btn-primary btn-lg so-celular" style="position:fixed;right:16px;bottom:84px;z-index:1025;border-radius:18px;box-shadow:var(--sombra-forte)"><i class="bi bi-box-arrow-in-down"></i> Entrada</a>
+<?php include 'layout/fim.php'; ?>

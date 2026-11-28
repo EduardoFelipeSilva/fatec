@@ -1,105 +1,64 @@
 <?php
-include 'sessao.php';
-
-
-
-require_once '../dao/UsuarioDao.php';
-
-
+// Meu perfil: dados pessoais, foto e troca de senha.
+require_once '../lib/app.php';
+$usuario = exigirLogin();
+$titulo = 'Meu perfil';
+$subtitulo = 'Seus dados e sua senha';
+$ativo = '';
+include 'layout/inicio.php';
+$adm = ehAdmin($usuario);
 ?>
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema - Perfil</title>
-    <link rel="icon" href="../public/Logo/logo.png" type="image/png">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <link rel="stylesheet" href="../css/navbar.css"> <link rel="stylesheet" href="../css/perfil.css"> 
-</head>
-<body>
-
-    <div class="dashboard-container">
-        
-        <?php include 'navbarLateral.php'; ?>
-
-        <main class="content">
-            <div class="profile-card">
-
-            <?php if(isset($_GET['update'])) { ?>
-                <div class="alert alert-success">
-                    Usuario atualizado com sucesso!
-                </div>
-            <?php } ?>
-
-            <?php if(isset($_GET['erro'])) { ?>
-                <div class="alert alert-danger">
-                    Ocorreu um erro na operação.
-                </div>
-            <?php } ?>
-
-                <button class="close-btn" onclick="window.history.back()">&times;</button>
-                
-                <div class="profile-header">
-                    <div class="avatar-wrapper">
-                        <img src="../public/Logo/logo.png"  alt="Foto de Perfil" id="profile-img">
-                        <label for="upload-photo" class="edit-icon">✎</label>
-                        <input type="file" id="upload-photo" accept="image/*" hidden>
-                    </div>
-
-
-                    <div class="header-info">
-                        <h2 id="display-name"><?= $usuario['nome'] ?></h2>
-                        <p id="display-email"><?= $usuario['email'] ?></p>
-                    </div>
-                </div>
-
-                <hr>
-
-
-                <form id="profile-form" action="../controller/controllerUsuario.php" method="POST" enctype="multipart/form-data">
-                    <input type="hidden" name="acao" value="UpdatePerfil">
-                    <input type="hidden" name="id" value="<?= $usuario['id_user'] ?> ">
-                    <div class="input-group-custom">
-                        <label>Nome</label>
-                        <input type="text" name="nome"  value="<?= $usuario['nome'] ?>">
-                    </div>
-                    <div class="input-group-custom">
-                        <label>E-mail</label>
-                        <input type="email" name="email" value="<?= $usuario['email'] ?>">
-                    </div>
-                    <div class="input-group-custom">
-                        <label>Número de Telefone</label>
-                        <input type="text" name="telefone" value="<?= $usuario['telefone'] ?>" placeholder="Adicionar número">
-                    </div>
-
-                    <div class="input-group-custom">
-                        <label>Foto de Perfil</label>
-                            <input type="hidden" name="foto_atual" value="<?= $usuario['foto'] ?>">
-                            <input type="file" name="foto" accept="image/*">
-                    </div>
-
-                    <button type="submit" class="save-btn">Salvar Alterações</button>
-                </form>
-
-
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="cartao text-center">
+            <span class="avatar mx-auto mb-2" style="width:96px;height:96px;border-radius:30px;font-size:2.4rem"><?php if ($fotoUsuario): ?><img src="<?= e($fotoUsuario) ?>" alt="Sua foto"><?php else: ?><?= e(iniciais($usuario['nome'])) ?><?php endif; ?></span>
+            <h2 style="font-size:1.2rem" class="mb-1"><?= e(mb_convert_case($usuario['nome'], MB_CASE_TITLE)) ?></h2>
+            <div class="muted text-truncate mb-2"><?= e($usuario['email']) ?></div>
+            <div class="d-flex justify-content-center flex-wrap gap-2">
+                <span class="pill tom-<?= $adm ? 'purple' : 'muted' ?>"><i class="bi bi-<?= $adm ? 'shield-check' : 'person' ?>"></i> <?= $adm ? 'Administrador' : 'Operador' ?></span>
+                <?php if (!empty($usuario['created_at'])): ?><span class="pill tom-muted">desde <?= dataBR($usuario['created_at']) ?></span><?php endif; ?>
             </div>
-
-
-        </main>
+            <hr>
+            <div class="text-start" style="font-size:.88rem">
+                <b class="d-block mb-1">O que você pode fazer</b>
+                <ul class="text-2 ps-3 mb-0">
+                    <li>Vender com até <?= $adm ? '50' : '10' ?>% de desconto</li>
+                    <?php if ($adm): ?><li>Vender abaixo do custo e cancelar vendas</li><li>Liberar usuários e configurar a promoção</li>
+                    <?php else: ?><li>Cadastrar produtos e dar entrada no estoque</li><li>Pedir a um administrador para cancelar vendas</li><?php endif; ?>
+                </ul>
+            </div>
+        </div>
     </div>
-
-    <script>
-setTimeout(() => {
-    const alerta = document.querySelector('.alert');
-
-    if(alerta){
-        alerta.remove();
-    }
-}, 3000);
-</script>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+    <div class="col-lg-8">
+        <form class="cartao" method="post" action="../controller/controllerUsuario.php" enctype="multipart/form-data">
+            <div class="cartao-titulo"><h3><i class="bi bi-person-vcard"></i> Dados pessoais</h3></div>
+            <?= csrfCampo() ?><input type="hidden" name="acao" value="UpdatePerfil">
+            <div class="row g-3">
+                <div class="col-md-6"><label class="form-label" for="nome">Nome *</label><input class="form-control" id="nome" name="nome" required maxlength="100" value="<?= e($usuario['nome']) ?>"></div>
+                <div class="col-md-6"><label class="form-label" for="email">Email *</label><input class="form-control" id="email" type="email" name="email" required maxlength="100" value="<?= e($usuario['email']) ?>"></div>
+                <div class="col-md-6"><label class="form-label" for="telefone">Telefone</label><input class="form-control" id="telefone" name="telefone" inputmode="tel" maxlength="20" placeholder="(11) 99999-9999" value="<?= e($usuario['telefone'] ?? '') ?>"></div>
+                <div class="col-md-6"><label class="form-label" for="foto">Foto (JPG, PNG ou WEBP até 2 MB)</label><input class="form-control" id="foto" type="file" name="foto" accept="image/jpeg,image/png,image/webp"></div>
+                <div class="col-12"><label class="form-label" for="endereco">Endereço</label><input class="form-control" id="endereco" name="endereco" maxlength="200" placeholder="Rua, número, bairro" value="<?= e($usuario['endereco'] ?? '') ?>"></div>
+            </div>
+            <div class="text-end mt-3"><button class="btn btn-primary"><i class="bi bi-check2"></i> Salvar dados</button></div>
+        </form>
+        <form class="cartao" method="post" action="../controller/controllerUsuario.php">
+            <div class="cartao-titulo"><h3><i class="bi bi-key"></i> Trocar senha</h3></div>
+            <?= csrfCampo() ?><input type="hidden" name="acao" value="TrocarSenha">
+            <div class="row g-3">
+                <div class="col-md-4"><label class="form-label" for="atual">Senha atual</label><input class="form-control" id="atual" type="password" name="atual" required autocomplete="current-password"></div>
+                <div class="col-md-4"><label class="form-label" for="nova">Nova senha</label><input class="form-control" id="nova" type="password" name="nova" required minlength="8" autocomplete="new-password" placeholder="Mínimo 8 caracteres"></div>
+                <div class="col-md-4"><label class="form-label" for="confirmar">Confirmar</label><input class="form-control" id="confirmar" type="password" name="confirmar" required minlength="8" autocomplete="new-password"></div>
+            </div>
+            <div class="text-end mt-3"><button class="btn btn-suave"><i class="bi bi-shield-lock"></i> Alterar senha</button></div>
+        </form>
+        <div class="cartao">
+            <div class="cartao-titulo"><h3><i class="bi bi-palette"></i> Aparência</h3></div>
+            <div class="d-flex flex-wrap gap-2">
+                <button class="btn btn-claro" type="button" data-alternar="tema"><i class="bi bi-moon-stars"></i> Tema escuro <span class="form-check form-switch d-inline-block m-0 ms-1"><input class="form-check-input" type="checkbox" tabindex="-1" data-estado="tema"></span></button>
+                <button class="btn btn-claro" type="button" data-alternar="fonte"><i class="bi bi-fonts"></i> Fonte grande <span class="form-check form-switch d-inline-block m-0 ms-1"><input class="form-check-input" type="checkbox" tabindex="-1" data-estado="fonte"></span></button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php include 'layout/fim.php'; ?>

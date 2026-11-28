@@ -1,294 +1,146 @@
 <?php
-require_once '../dao/Conexao.php';
-
-class ProdutoDao {
-
-
-    public static function insert($produto){
-
-        $conexao = Conexao::conectar();
-
-        $query = "
-            INSERT INTO produto
-            (
-                nome,
-                preco,
-                custo,
-                descricao,
-                id_categoria,
-                id_tipo,
-                id_marca,
-                id_status
-            )
-            VALUES (?,?,?,?,?,?,?,?)
-        ";
-
-        $stmt = $conexao->prepare($query);
-
-        $stmt->bindValue(1, $produto->getNome());
-        $stmt->bindValue(2, $produto->getPreco());
-        $stmt->bindValue(3, $produto->getCusto());
-        $stmt->bindValue(4, $produto->getDescricao());
-        $stmt->bindValue(5, $produto->getIdCategoria());
-        $stmt->bindValue(6, $produto->getIdTipo());
-        $stmt->bindValue(7, $produto->getIdMarca());
-        $stmt->bindValue(8, $produto->getIdStatus());
-
-        return $stmt->execute();
-    }
-
-
-    public static function selectAll($inicio, $limite){
-
-        $conexao = Conexao::conectar();
-
-        $query = "
-            SELECT
-                p.id_produto,
-                p.nome,
-                p.preco,
-                p.custo,
-                p.lucro,
-                c.nome AS categoria,
-                t.nome AS tipo,
-                m.nome AS marca,
-                s.nome AS status
-            FROM produto p
-
-            LEFT JOIN categoria c
-                ON p.id_categoria = c.id_categoria
-
-            LEFT JOIN tipo t
-                ON p.id_tipo = t.id_tipo
-
-            LEFT JOIN marca m
-                ON p.id_marca = m.id_marca
-
-            LEFT JOIN status s
-                ON p.id_status = s.id_status
-
-            LIMIT ?, ?
-        ";
-
-        $stmt = $conexao->prepare($query);
-
-        $stmt->bindValue(1, $inicio, PDO::PARAM_INT);
-        $stmt->bindValue(2, $limite, PDO::PARAM_INT);
-
-        $stmt->execute();
-
-        return $stmt->fetchAll();
-    }
-
-
-    public static function totalProdutos(){
-
-        $conexao = Conexao::conectar();
-
-        $query = "SELECT COUNT(*) as total FROM produto";
-
-        $stmt = $conexao->prepare($query);
-
-        $stmt->execute();
-
-        return $stmt->fetch(PDO::FETCH_ASSOC)['total'];
-    }
-
-
-    public static function selectById($id){
-
-        $conexao = Conexao::conectar();
-
-        $query = "
-            SELECT *
-            FROM produto
-            WHERE id_produto = ?
-        ";
-
-        $stmt = $conexao->prepare($query);
-
-        $stmt->bindValue(1, $id);
-
-        $stmt->execute();
-
-        return $stmt->fetch(PDO::FETCH_ASSOC);
-    }
-
-    public static function delete($id){
-
-        $conexao = Conexao::conectar();
-
-        $query = "
-            DELETE FROM produto
-            WHERE id_produto = ?
-        ";
-
-        $stmt = $conexao->prepare($query);
-
-        $stmt->bindValue(1, $id);
-
-        return $stmt->execute();
-    }
-
-
-    public static function update($produto){
-
-        $conexao = Conexao::conectar();
-
-        $query = "
-            UPDATE produto SET
-
-                nome = ?,
-                preco = ?,
-                custo = ?,
-                descricao = ?,
-                id_categoria = ?,
-                id_tipo = ?,
-                id_marca = ?,
-                id_status = ?
-
-            WHERE id_produto = ?
-        ";
-
-        $stmt = $conexao->prepare($query);
-
-        $stmt->bindValue(1, $produto->getNome());
-        $stmt->bindValue(2, $produto->getPreco());
-        $stmt->bindValue(3, $produto->getCusto());
-        $stmt->bindValue(4, $produto->getDescricao());
-        $stmt->bindValue(5, $produto->getIdCategoria());
-        $stmt->bindValue(6, $produto->getIdTipo());
-        $stmt->bindValue(7, $produto->getIdMarca());
-        $stmt->bindValue(8, $produto->getIdStatus());
-        $stmt->bindValue(9, $produto->getId());
-
-        return $stmt->execute();
-    }
-
-    public static function selectDashboard($inicio, $limite, $busca = "", $ordenarPor = "id_produto", $ordem = "DESC")
+// Produtos: catálogo com preço, custo, lucro (coluna calculada no MySQL),
+// código de barras, estoque mínimo, fornecedor e validade padrão.
+class ProdutoDao
 {
-    $conexao = Conexao::conectar();
-
-    $colunasPermitidas = [
-        'id_produto',
-        'nome',
-        'preco',
-        'custo',
-        'lucro',
-        'categoria',
-        'tipo',
-        'marca',
-        'status'
+    const ORDENS = [
+        'recentes' => 'p.id_produto DESC',
+        'nome' => 'p.nome ASC',
+        'preco' => 'p.preco DESC',
+        'margem' => '(p.preco - p.custo) / NULLIF(p.preco, 0) DESC',
+        'estoque' => 'estoque_total ASC',
     ];
 
-    if (!in_array($ordenarPor, $colunasPermitidas)) {
-        $ordenarPor = 'id_produto';
+    private static function base()
+    {
+        return "SELECT p.*, c.nome AS categoria, t.nome AS tipo, m.nome AS marca, f.nome AS fornecedor,
+                COALESCE(SUM(e.quantidade), 0) AS estoque_total,
+                COALESCE(SUM(CASE WHEN e.data_validade IS NULL OR e.data_validade >= CURDATE() THEN e.quantidade ELSE 0 END), 0) AS estoque_vendavel,
+                MIN(CASE WHEN e.quantidade > 0 THEN e.data_validade END) AS proxima_validade,
+                COUNT(CASE WHEN e.quantidade > 0 THEN 1 END) AS lotes
+            FROM produto p
+            LEFT JOIN categoria c ON c.id_categoria = p.id_categoria
+            LEFT JOIN tipo t ON t.id_tipo = p.id_tipo
+            LEFT JOIN marca m ON m.id_marca = p.id_marca
+            LEFT JOIN fornecedor f ON f.id_fornecedor = p.id_fornecedor
+            LEFT JOIN estoque e ON e.id_produto = p.id_produto";
     }
 
-    $ordem = strtoupper($ordem) === 'ASC' ? 'ASC' : 'DESC';
+    public static function listar(array $f = [])
+    {
+        $where = [];
+        $params = [];
+        if (!empty($f['busca'])) {
+            $where[] = '(p.nome LIKE ? OR p.codigo_barras = ? OR c.nome LIKE ? OR m.nome LIKE ?)';
+            array_push($params, "%{$f['busca']}%", $f['busca'], "%{$f['busca']}%", "%{$f['busca']}%");
+        }
+        if (!empty($f['categoria'])) {
+            $where[] = 'p.id_categoria = ?';
+            $params[] = (int) $f['categoria'];
+        }
+        if (!empty($f['pereciveis'])) {
+            $where[] = 'p.validade_dias IS NOT NULL';
+        }
+        $sql = self::base() . ($where ? ' WHERE ' . implode(' AND ', $where) : '') . ' GROUP BY p.id_produto';
+        if (!empty($f['baixo'])) {
+            $sql .= ' HAVING estoque_total < p.estoque_minimo';
+        }
+        $sql .= ' ORDER BY ' . (self::ORDENS[$f['ordem'] ?? 'recentes'] ?? self::ORDENS['recentes']);
+        return Conexao::linhas($sql, $params);
+    }
 
-    $orderBy = match ($ordenarPor) {
-        'categoria' => 'c.nome',
-        'tipo' => 't.nome',
-        'marca' => 'm.nome',
-        'status' => 's.nome',
-        default => 'p.' . $ordenarPor
-    };
+    public static function buscar($id)
+    {
+        return Conexao::linha(self::base() . ' WHERE p.id_produto = ? GROUP BY p.id_produto', [$id]);
+    }
 
-    $query = "
-        SELECT
-            p.id_produto,
-            p.nome,
-            p.preco,
-            p.custo,
-            p.lucro,
-            p.descricao,
-            c.nome AS categoria,
-            t.nome AS tipo,
-            m.nome AS marca,
-            s.nome AS status
-        FROM produto p
-        LEFT JOIN categoria c ON p.id_categoria = c.id_categoria
-        LEFT JOIN tipo t ON p.id_tipo = t.id_tipo
-        LEFT JOIN marca m ON p.id_marca = m.id_marca
-        LEFT JOIN status s ON p.id_status = s.id_status
-        WHERE 
-            p.nome LIKE :busca1
-            OR p.descricao LIKE :busca2
-            OR CAST(p.preco AS CHAR) LIKE :busca3
-            OR CAST(p.custo AS CHAR) LIKE :busca4
-            OR CAST(p.lucro AS CHAR) LIKE :busca5
-            OR c.nome LIKE :busca6
-            OR t.nome LIKE :busca7
-            OR m.nome LIKE :busca8
-            OR s.nome LIKE :busca9
-        ORDER BY $orderBy $ordem
-        LIMIT :inicio, :limite
-    ";
+    public static function contar()
+    {
+        return (int) Conexao::valor('SELECT COUNT(*) FROM produto');
+    }
 
-    $stmt = $conexao->prepare($query);
+    public static function opcoesSelect()
+    {
+        return Conexao::linhas('SELECT id_produto, nome, preco, custo, validade_dias FROM produto ORDER BY nome');
+    }
 
-    $valorBusca = "%$busca%";
+    public static function salvar(array $d, $id = null)
+    {
+        $nome = trim($d['nome'] ?? '');
+        $preco = lerNumero($d['preco'] ?? '');
+        $custo = lerNumero($d['custo'] ?? '');
+        $codigo = trim($d['codigo_barras'] ?? '');
+        $minimo = trim((string) ($d['estoque_minimo'] ?? '30'));
+        $validade = trim((string) ($d['validade_dias'] ?? ''));
 
-    $stmt->bindValue(':busca1', $valorBusca);
-    $stmt->bindValue(':busca2', $valorBusca);
-    $stmt->bindValue(':busca3', $valorBusca);
-    $stmt->bindValue(':busca4', $valorBusca);
-    $stmt->bindValue(':busca5', $valorBusca);
-    $stmt->bindValue(':busca6', $valorBusca);
-    $stmt->bindValue(':busca7', $valorBusca);
-    $stmt->bindValue(':busca8', $valorBusca);
-    $stmt->bindValue(':busca9', $valorBusca);
+        if ($nome === '') {
+            throw new Exception('Digite o nome do produto.');
+        }
+        if (mb_strlen($nome) > 100) {
+            throw new Exception('O nome pode ter no máximo 100 caracteres.');
+        }
+        if ($preco === null || $preco <= 0) {
+            throw new Exception('Digite um preço de venda maior que zero.');
+        }
+        if ($custo === null || $custo < 0) {
+            throw new Exception('Digite o custo do produto (pode ser zero).');
+        }
+        if ($custo > $preco) {
+            throw new Exception('O custo não pode ser maior que o preço de venda.');
+        }
+        if ($minimo === '' || !ctype_digit($minimo)) {
+            throw new Exception('O estoque mínimo deve ser um número inteiro (0 ou mais).');
+        }
+        if ($validade !== '' && (!ctype_digit($validade) || (int) $validade < 1 || (int) $validade > 3650)) {
+            throw new Exception('A validade padrão deve ser um número de dias entre 1 e 3650, ou vazia se o produto não vence.');
+        }
+        if ($codigo !== '') {
+            $repetido = Conexao::valor('SELECT nome FROM produto WHERE codigo_barras = ? AND id_produto <> ?', [$codigo, $id ?? 0]);
+            if ($repetido) {
+                throw new Exception("Esse código de barras já é do produto \"$repetido\".");
+            }
+        }
+        foreach (['id_categoria' => 'categoria', 'id_tipo' => 'tipo'] as $campo => $rotulo) {
+            if (empty($d[$campo])) {
+                throw new Exception("Escolha o $rotulo do produto.");
+            }
+        }
 
-    $stmt->bindValue(':inicio', $inicio, PDO::PARAM_INT);
-    $stmt->bindValue(':limite', $limite, PDO::PARAM_INT);
+        $dados = [
+            'nome' => $nome,
+            'preco' => round($preco, 2),
+            'custo' => round($custo, 2),
+            'descricao' => mb_substr(trim($d['descricao'] ?? ''), 0, 300),
+            'id_categoria' => (int) $d['id_categoria'],
+            'id_tipo' => (int) $d['id_tipo'],
+            'id_marca' => !empty($d['id_marca']) ? (int) $d['id_marca'] : null,
+            'id_fornecedor' => !empty($d['id_fornecedor']) ? (int) $d['id_fornecedor'] : null,
+            'codigo_barras' => $codigo === '' ? null : $codigo,
+            'estoque_minimo' => (int) $minimo,
+            'validade_dias' => $validade === '' ? null : (int) $validade,
+            'updated_at' => agora(),
+        ];
+        if ($id) {
+            Conexao::atualizar('produto', 'id_produto', $id, $dados);
+            return (int) $id;
+        }
+        return Conexao::inserir('produto', $dados + ['id_status' => STATUS_ATIVO, 'created_at' => agora()]);
+    }
 
-    $stmt->execute();
-
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    // Não exclui produto com estoque ou com vendas (histórico)
+    public static function excluir($id)
+    {
+        $estoque = (int) Conexao::valor('SELECT COALESCE(SUM(quantidade), 0) FROM estoque WHERE id_produto = ?', [$id]);
+        if ($estoque > 0) {
+            throw new Exception("Não é possível excluir: o produto ainda tem $estoque unidade(s) em estoque.");
+        }
+        $vendas = (int) Conexao::valor('SELECT COUNT(*) FROM venda WHERE id_produto = ?', [$id]);
+        if ($vendas > 0) {
+            throw new Exception('Não é possível excluir: o produto tem vendas registradas. Ele fica no histórico.');
+        }
+        Conexao::transacao(function () use ($id) {
+            Conexao::executar('DELETE FROM estoque WHERE id_produto = ? AND quantidade = 0', [$id]);
+            Conexao::executar('DELETE FROM produto WHERE id_produto = ?', [$id]);
+        });
+    }
 }
-public static function totalDashboard($busca = "")
-{
-    $conexao = Conexao::conectar();
-
-    $query = "
-        SELECT COUNT(*) as total
-        FROM produto p
-        LEFT JOIN categoria c ON p.id_categoria = c.id_categoria
-        LEFT JOIN tipo t ON p.id_tipo = t.id_tipo
-        LEFT JOIN marca m ON p.id_marca = m.id_marca
-        LEFT JOIN status s ON p.id_status = s.id_status
-        WHERE 
-            p.nome LIKE :busca1
-            OR p.descricao LIKE :busca2
-            OR CAST(p.preco AS CHAR) LIKE :busca3
-            OR CAST(p.custo AS CHAR) LIKE :busca4
-            OR CAST(p.lucro AS CHAR) LIKE :busca5
-            OR c.nome LIKE :busca6
-            OR t.nome LIKE :busca7
-            OR m.nome LIKE :busca8
-            OR s.nome LIKE :busca9
-    ";
-
-    $stmt = $conexao->prepare($query);
-
-    $valorBusca = "%$busca%";
-
-    $stmt->bindValue(':busca1', $valorBusca);
-    $stmt->bindValue(':busca2', $valorBusca);
-    $stmt->bindValue(':busca3', $valorBusca);
-    $stmt->bindValue(':busca4', $valorBusca);
-    $stmt->bindValue(':busca5', $valorBusca);
-    $stmt->bindValue(':busca6', $valorBusca);
-    $stmt->bindValue(':busca7', $valorBusca);
-    $stmt->bindValue(':busca8', $valorBusca);
-    $stmt->bindValue(':busca9', $valorBusca);
-
-    $stmt->execute();
-
-    return $stmt->fetch(PDO::FETCH_ASSOC)['total'];
-}
-}
-
-
-?>

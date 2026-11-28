@@ -1,9 +1,6 @@
 <?php
-session_start();
-
-session_unset();
+require_once '../lib/app.php';
+$_SESSION = [];
 session_destroy();
-
-header("Location: ../views/login.php");
+header('Location: ../views/login.php');
 exit();
-?>

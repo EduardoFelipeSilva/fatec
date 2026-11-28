@@ -1,0 +1,10 @@
+<?php
+// Copie este arquivo para "config.local.php" (na mesma pasta) para usar o banco
+// do seu computador (XAMPP). Com ele, o sistema não usa o banco do Railway.
+return [
+    'host' => '127.0.0.1',
+    'porta' => '3306',
+    'banco' => 'zenestoque',
+    'usuario' => 'root',
+    'senha' => '',
+];
